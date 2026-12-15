@@ -5,6 +5,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import ru.yandex.practicum.filmorate.exception.ValidationException;
 import ru.yandex.practicum.filmorate.model.Film;
+import ru.yandex.practicum.filmorate.model.Genre;
+import ru.yandex.practicum.filmorate.model.MpaRating;
 import ru.yandex.practicum.filmorate.storage.film.FilmStorage;
 import ru.yandex.practicum.filmorate.storage.user.UserStorage;
 
@@ -12,6 +14,8 @@ import java.time.LocalDate;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
+import java.util.LinkedHashSet;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -19,16 +23,25 @@ public class FilmService {
 
     private final FilmStorage filmStorage;
     private final UserStorage userStorage;
+    private final CatalogService catalogService;
+
+    public FilmService(FilmStorage filmStorage,
+                       UserStorage userStorage) {
+        this(filmStorage, userStorage, new CatalogService());
+    }
 
     @Autowired
     public FilmService(FilmStorage filmStorage,
-                       UserStorage userStorage) {
+                       UserStorage userStorage,
+                       CatalogService catalogService) {
         this.filmStorage = filmStorage;
         this.userStorage = userStorage;
+        this.catalogService = catalogService;
     }
 
     public Film create(Film film) {
         validate(film);
+        normalizeCatalogs(film);
         return filmStorage.create(film);
     }
 
@@ -36,6 +49,7 @@ public class FilmService {
         validate(film);
 
         Film existingFilm = filmStorage.findById(film.getId());
+        normalizeCatalogs(film);
         film.setLikes(existingFilm.getLikes());
 
         return filmStorage.update(film);
@@ -80,6 +94,24 @@ public class FilmService {
                 ).reversed())
                 .limit(count)
                 .toList();
+    }
+
+    private void normalizeCatalogs(Film film) {
+        MpaRating rating = film.getMpa() == null
+                ? null : catalogService.getRating(film.getMpa().id());
+        LinkedHashSet<Genre> genres = new LinkedHashSet<>();
+        if (film.getGenres() != null) {
+            for (Genre genre : film.getGenres()) {
+                if (genre == null) {
+                    throw new ValidationException("Жанр не может быть null");
+                }
+                genres.add(catalogService.getGenre(genre.id()));
+            }
+        }
+        film.setGenres(genres.stream()
+                .sorted(Comparator.comparingInt(Genre::id))
+                .collect(Collectors.toCollection(LinkedHashSet::new)));
+        film.setMpa(rating);
     }
 
     private void validate(Film film) {
