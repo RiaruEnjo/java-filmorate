@@ -5,6 +5,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import ru.yandex.practicum.filmorate.exception.ValidationException;
 import ru.yandex.practicum.filmorate.model.User;
+import ru.yandex.practicum.filmorate.model.Friendship;
+import ru.yandex.practicum.filmorate.model.FriendshipStatus;
 import ru.yandex.practicum.filmorate.storage.user.UserStorage;
 
 import java.time.LocalDate;
@@ -44,6 +46,7 @@ public class UserService {
         }
 
         user.setFriends(existingUser.getFriends());
+        user.setFriendships(existingUser.getFriendships());
 
         return userStorage.update(user);
     }
@@ -66,20 +69,54 @@ public class UserService {
             );
         }
 
-        user.getFriends().add(friendId);
-        friend.getFriends().add(id);
+        if (user.getFriends().add(friendId)) {
+            synchronizeFriendship(user, friend, id);
+        }
 
-        log.info("Пользователи {} и {} стали друзьями", id, friendId);
+        log.info("Пользователь {} добавил в друзья пользователя {}", id, friendId);
     }
 
     public void removeFriend(int id, int friendId) {
         User user = userStorage.findById(id);
         User friend = userStorage.findById(friendId);
 
-        user.getFriends().remove(friendId);
-        friend.getFriends().remove(id);
+        if (user.getFriends().remove(friendId)) {
+            synchronizeFriendship(user, friend, friendId);
+        }
 
-        log.info("Пользователи {} и {} удалены из друзей", id, friendId);
+        log.info("Пользователь {} удалил из друзей пользователя {}", id, friendId);
+    }
+
+    private void synchronizeFriendship(User user, User friend, int requesterId) {
+        int id = user.getId();
+        int friendId = friend.getId();
+        Friendship existing = user.getFriendships().stream()
+                .filter(link -> isSamePair(link, id, friendId))
+                .findFirst().orElse(null);
+        user.getFriendships().removeIf(link -> isSamePair(link, id, friendId));
+        friend.getFriendships().removeIf(link -> isSamePair(link, id, friendId));
+
+        boolean outgoing = user.getFriends().contains(friendId);
+        boolean incoming = friend.getFriends().contains(id);
+        if (!outgoing && !incoming) {
+            return;
+        }
+        Friendship link;
+        if (outgoing && incoming) {
+            int initiator = existing == null ? requesterId : existing.requesterId();
+            link = new Friendship(initiator, initiator == id ? friendId : id,
+                    FriendshipStatus.CONFIRMED);
+        } else {
+            link = new Friendship(outgoing ? id : friendId, outgoing ? friendId : id,
+                    FriendshipStatus.PENDING);
+        }
+        user.getFriendships().add(link);
+        friend.getFriendships().add(link);
+    }
+
+    private boolean isSamePair(Friendship link, int id, int friendId) {
+        return (link.requesterId() == id && link.recipientId() == friendId)
+                || (link.requesterId() == friendId && link.recipientId() == id);
     }
 
     public List<User> getFriends(int id) {
