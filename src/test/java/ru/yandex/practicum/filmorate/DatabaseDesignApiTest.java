@@ -98,18 +98,16 @@ class DatabaseDesignApiTest {
     }
 
     private int createUser(String login) throws Exception {
-        String body = """
-                {"login":"%s","email":"%s@example.com","birthday":"2000-01-01"}
-                """.formatted(login, login);
+        String body = ("{\"login\":\"%s\",\"email\":\"%s@example.com\","
+                + "\"birthday\":\"2000-01-01\"}").formatted(login, login);
         String response = mockMvc.perform(post("/users").contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         return objectMapper.readTree(response).get("id").asInt();
     }
 
     private String filmJson(int mpa, String genres) {
-        return """
-                {"name":"Test film","description":"Test","releaseDate":"2000-01-01",
-                 "duration":100,"mpa":{"id":%d},"genres":%s}
-                """.formatted(mpa, genres);
+        return ("{\"name\":\"Test film\",\"description\":\"Test\","
+                + "\"releaseDate\":\"2000-01-01\",\"duration\":100,"
+                + "\"mpa\":{\"id\":%d},\"genres\":%s}").formatted(mpa, genres);
     }
 }
