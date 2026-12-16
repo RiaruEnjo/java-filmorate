@@ -1,6 +1,8 @@
 package ru.yandex.practicum.filmorate.service;
 
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Autowired;
+import ru.yandex.practicum.filmorate.storage.CatalogDbStorage;
 import ru.yandex.practicum.filmorate.exception.NotFoundException;
 import ru.yandex.practicum.filmorate.model.Genre;
 import ru.yandex.practicum.filmorate.model.MpaRating;
@@ -26,23 +28,34 @@ public class CatalogService {
             new MpaRating(5, "NC-17")
     );
 
+    private final CatalogDbStorage storage;
+
+    public CatalogService() {
+        this.storage = null;
+    }
+
+    @Autowired
+    public CatalogService(CatalogDbStorage storage) {
+        this.storage = storage;
+    }
+
     public List<Genre> getGenres() {
-        return GENRES;
+        return storage == null ? GENRES : storage.getGenres();
     }
 
     public Genre getGenre(int id) {
-        return GENRES.stream()
+        return getGenres().stream()
                 .filter(genre -> genre.id() == id)
                 .findFirst()
                 .orElseThrow(() -> new NotFoundException("Жанр не найден"));
     }
 
     public List<MpaRating> getRatings() {
-        return RATINGS;
+        return storage == null ? RATINGS : storage.getRatings();
     }
 
     public MpaRating getRating(int id) {
-        return RATINGS.stream()
+        return getRatings().stream()
                 .filter(rating -> rating.id() == id)
                 .findFirst()
                 .orElseThrow(() -> new NotFoundException("Рейтинг MPA не найден"));
