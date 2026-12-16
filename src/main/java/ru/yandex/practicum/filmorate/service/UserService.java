@@ -3,6 +3,8 @@ package ru.yandex.practicum.filmorate.service;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.transaction.annotation.Transactional;
 import ru.yandex.practicum.filmorate.exception.ValidationException;
 import ru.yandex.practicum.filmorate.model.User;
 import ru.yandex.practicum.filmorate.model.Friendship;
@@ -22,7 +24,7 @@ public class UserService {
     private final UserStorage userStorage;
 
     @Autowired
-    public UserService(UserStorage userStorage) {
+    public UserService(@Qualifier("userDbStorage") UserStorage userStorage) {
         this.userStorage = userStorage;
     }
 
@@ -59,6 +61,7 @@ public class UserService {
         return userStorage.findAll();
     }
 
+    @Transactional
     public void addFriend(int id, int friendId) {
         User user = userStorage.findById(id);
         User friend = userStorage.findById(friendId);
@@ -71,17 +74,20 @@ public class UserService {
 
         if (user.getFriends().add(friendId)) {
             synchronizeFriendship(user, friend, id);
+            userStorage.update(user);
         }
 
         log.info("Пользователь {} добавил в друзья пользователя {}", id, friendId);
     }
 
+    @Transactional
     public void removeFriend(int id, int friendId) {
         User user = userStorage.findById(id);
         User friend = userStorage.findById(friendId);
 
         if (user.getFriends().remove(friendId)) {
             synchronizeFriendship(user, friend, friendId);
+            userStorage.update(user);
         }
 
         log.info("Пользователь {} удалил из друзей пользователя {}", id, friendId);

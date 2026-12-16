@@ -3,6 +3,8 @@ package ru.yandex.practicum.filmorate.service;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.transaction.annotation.Transactional;
 import ru.yandex.practicum.filmorate.exception.ValidationException;
 import ru.yandex.practicum.filmorate.model.Film;
 import ru.yandex.practicum.filmorate.model.Genre;
@@ -31,8 +33,8 @@ public class FilmService {
     }
 
     @Autowired
-    public FilmService(FilmStorage filmStorage,
-                       UserStorage userStorage,
+    public FilmService(@Qualifier("filmDbStorage") FilmStorage filmStorage,
+                       @Qualifier("userDbStorage") UserStorage userStorage,
                        CatalogService catalogService) {
         this.filmStorage = filmStorage;
         this.userStorage = userStorage;
@@ -63,20 +65,24 @@ public class FilmService {
         return filmStorage.findAll();
     }
 
+    @Transactional
     public void addLike(int id, int userId) {
         Film film = filmStorage.findById(id);
         userStorage.findById(userId);
 
         film.getLikes().add(userId);
+        filmStorage.update(film);
 
         log.info("Пользователь {} поставил лайк фильму {}", userId, id);
     }
 
+    @Transactional
     public void removeLike(int id, int userId) {
         Film film = filmStorage.findById(id);
         userStorage.findById(userId);
 
         film.getLikes().remove(userId);
+        filmStorage.update(film);
 
         log.info("Пользователь {} удалил лайк фильма {}", userId, id);
     }
